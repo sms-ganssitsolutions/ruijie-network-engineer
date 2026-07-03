@@ -1,0 +1,48 @@
+# Dependencies
+node_modules
+npm-debug.log*
+
+# Build outputs
+dist
+build
+*.tsbuildinfo
+
+# Database (we mount it as a volume)
+backend/ruijie-network.db
+backend/ruijie-network.db-shm
+backend/ruijie-network.db-wal
+
+# Git
+.git
+.gitignore
+
+# IDE / Editor
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs
+*.log
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Docker (prevent recursive build context issues)
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Documentation (not needed in image)
+DEMO.md
+VIDEO-SCRIPT.md
+CONTRIBUTING.md
+README.md
+docs/

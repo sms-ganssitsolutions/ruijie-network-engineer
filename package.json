@@ -1,0 +1,22 @@
+{
+  "name": "ruijie-retail-network-engineer-app",
+  "version": "1.0.0",
+  "description": "Full-Stack Ruijie Retail Franchise Network Engineer Web App — Cloud-AS, SD-WAN, POS/CCTV Isolation, AI Troubleshooter",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build": "npm run build:backend && npm run build:frontend",
+    "build:backend": "cd backend && npm run build",
+    "build:frontend": "cd frontend && npm run build",
+    "seed": "cd backend && tsx src/scripts/seed.ts",
+    "demo": "npm run seed && npm run dev",
+    "lint": "npm run lint:backend && npm run lint:frontend",
+    "lint:backend": "cd backend && eslint . --ext .ts",
+    "lint:frontend": "cd frontend && eslint . --ext .ts,.tsx"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

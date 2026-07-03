@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./backend/ruijie-network.db:/app/ruijie-network.db
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+# Optional: Run seed on first startup (uncomment if desired)
+#   seed:
+#     build:
+#       context: .
+#       dockerfile: Dockerfile.backend
+#     command: npm run seed
+#     volumes:
+#       - ./backend/ruijie-network.db:/app/ruijie-network.db
+#     depends_on:
+#       - backend

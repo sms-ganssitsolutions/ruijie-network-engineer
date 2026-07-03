@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ruijie-primary: #3b82f6;
+}
+
+body {
+  @apply bg-slate-950 text-slate-100 antialiased;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Professional dark theme for network operations */
+.card {
+  @apply bg-slate-900 border border-slate-800 rounded-xl shadow-xl;
+}
+
+.btn-primary {
+  @apply bg-ruijie-500 hover:bg-ruijie-600 text-white font-medium px-4 py-2 rounded-lg transition-colors disabled:opacity-50;
+}
+
+.btn-secondary {
+  @apply bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium px-4 py-2 rounded-lg border border-slate-700 transition-colors;
+}
+
+.input {
+  @apply bg-slate-900 border border-slate-700 text-slate-100 placeholder-slate-500 rounded-lg px-3 py-2 focus:outline-none focus:border-ruijie-500 focus:ring-1 focus:ring-ruijie-500;
+}
+
+.table {
+  @apply w-full border-collapse;
+}
+
+.table th {
+  @apply bg-slate-800 text-slate-400 text-xs font-medium uppercase tracking-wider px-4 py-3 text-left border-b border-slate-700;
+}
+
+.table td {
+  @apply px-4 py-3 border-b border-slate-800 text-sm;
+}
+
+.status-badge {
+  @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+}
+
+.status-healthy { @apply bg-emerald-500/10 text-emerald-400; }
+.status-warning { @apply bg-amber-500/10 text-amber-400; }
+.status-critical { @apply bg-red-500/10 text-red-400; }
+.status-active { @apply bg-emerald-500/10 text-emerald-400; }
+.status-inactive { @apply bg-slate-500/10 text-slate-400; }
+
+.sidebar-link {
+  @apply flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg transition-colors;
+}
+
+.sidebar-link:hover {
+  @apply bg-slate-800 text-white;
+}
+
+.sidebar-link.active {
+  @apply bg-ruijie-500/10 text-ruijie-400 border-l-2 border-ruijie-500;
+}
+
+/* SVG Topology & Map styling */
+.topology-node {
+  transition: all 0.2s ease;
+}
+
+.topology-node:hover {
+  filter: brightness(1.1);
+  transform: scale(1.02);
+}
+
+.tunnel-line {
+  stroke-dasharray: 8 4;
+  animation: dash 1.5s linear infinite;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
