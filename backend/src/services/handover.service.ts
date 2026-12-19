@@ -3,13 +3,17 @@ import { getDb } from '../config/database.js';
 export function generateHandoverMarkdown(branchId: number): string {
   const db = getDb();
   
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId);
+  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as
+    | { name: string; branch_code: string; city: string; state: string }
+    | undefined;
   if (!branch) return '# Branch not found';
 
   const vlans = db.prepare('SELECT * FROM vlans WHERE branch_id = ? ORDER BY vlan_id').all(branchId);
   const ssids = db.prepare('SELECT * FROM ssids WHERE branch_id = ? ORDER BY ssid_name').all(branchId);
   const devices = db.prepare('SELECT * FROM devices WHERE branch_id = ?').all(branchId);
-  const sdwan = db.prepare('SELECT * FROM sdwan_spokes WHERE branch_id = ?').get(branchId);
+  const sdwan = db.prepare('SELECT * FROM sdwan_spokes WHERE branch_id = ?').get(branchId) as
+    | { tunnel_status: string; latency_ms: number; jitter_ms: number }
+    | undefined;
 
   const date = new Date().toLocaleDateString('en-US', { 
     year: 'numeric', month: 'long', day: 'numeric' 
