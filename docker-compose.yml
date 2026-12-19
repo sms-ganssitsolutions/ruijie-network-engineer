@@ -8,10 +8,14 @@ services:
     ports:
       - "4000:4000"
     volumes:
-      - ./backend/ruijie-network.db:/app/ruijie-network.db
+      # Persist the SQLite data directory. Must match DB_PATH's directory
+      # (/app/data, set in Dockerfile.backend). Mounting the directory — not a
+      # single file — also covers the WAL sidecar files (-shm / -wal).
+      - ./backend/data:/app/data
     environment:
       - NODE_ENV=production
       - PORT=4000
+      - DB_PATH=/app/data/ruijie-network.db
     restart: unless-stopped
 
   frontend:
@@ -30,7 +34,9 @@ services:
 #       context: .
 #       dockerfile: Dockerfile.backend
 #     command: npm run seed
+#     environment:
+#       - DB_PATH=/app/data/ruijie-network.db
 #     volumes:
-#       - ./backend/ruijie-network.db:/app/ruijie-network.db
+#       - ./backend/data:/app/data
 #     depends_on:
 #       - backend

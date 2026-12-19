@@ -2,7 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { initializeDatabase, getDb } from './config/database.js';
+import { initializeDatabase, getDb, getDbPath } from './config/database.js';
 
 dotenv.config();
 
@@ -40,7 +40,7 @@ app.get('/api/v1/health', (req, res) => {
     database: {
       status: dbStatus,
       type: 'SQLite (better-sqlite3)',
-      path: process.env.DB_PATH || 'ruijie-network.db'
+      path: getDbPath()
     },
     features: {
       cloud_as_mode: process.env.CLOUD_AS_MODE || 'MOCK',
