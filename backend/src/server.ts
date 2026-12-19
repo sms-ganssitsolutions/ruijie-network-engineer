@@ -51,13 +51,19 @@ app.get('/api/v1/health', (req, res) => {
 });
 
 // Mount API routes
+import authRouter from './routes/auth.routes.js';
 import branchesRouter from './routes/branches.routes.js';
+import { requireAuth } from './middleware/auth.middleware.js';
 
-app.use('/api/v1/branches', branchesRouter);
+// Auth endpoints are public (login) or self-guarded (me).
+app.use('/api/v1/auth', authRouter);
 
-// Simple AI diagnose endpoint (using the service)
+// Everything below the branches router requires a valid JWT.
+app.use('/api/v1/branches', requireAuth, branchesRouter);
+
+// Simple AI diagnose endpoint (using the service) — authenticated.
 import { diagnose } from './services/ai-troubleshooter.service.js';
-app.post('/api/v1/ai/diagnose', (req, res) => {
+app.post('/api/v1/ai/diagnose', requireAuth, (req, res) => {
   try {
     const { category, symptoms, branchId } = req.body;
     const result = diagnose(category, symptoms || '', branchId);

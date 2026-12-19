@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { TopologyVisualizer } from './components/TopologyVisualizer'
 import toast from 'react-hot-toast'
+import { apiFetch, login as apiLogin, logout as apiLogout, getStoredUser } from './lib/api'
 import { 
   LayoutDashboard, Building2, Network, ShieldCheck, 
   Zap, MapPin, Settings, LogOut, User, AlertTriangle 
@@ -24,7 +25,7 @@ function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranc
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('/api/v1/branches');
+      const res = await apiFetch('/api/v1/branches');
       const data = await res.json();
       setBranches(data);
     } catch (e) {
@@ -41,7 +42,7 @@ function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranc
     setResult(null);
     
     try {
-      const res = await fetch(`/api/v1/branches/${branchId}/apply-standard-template`, {
+      const res = await apiFetch(`/api/v1/branches/${branchId}/apply-standard-template`, {
         method: 'POST'
       });
       const data = await res.json();
@@ -68,7 +69,7 @@ function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranc
 
   const fetchBranchDetail = async (branchId: number) => {
     try {
-      const res = await fetch(`/api/v1/branches/${branchId}`);
+      const res = await apiFetch(`/api/v1/branches/${branchId}`);
       const data = await res.json();
       setShowDetail(data);
     } catch (e) {
@@ -81,7 +82,7 @@ function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranc
     const city = prompt('City') || 'Los Angeles';
     
     try {
-      await fetch('/api/v1/branches', {
+      await apiFetch('/api/v1/branches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, city, address: 'Auto-generated' })
@@ -308,7 +309,7 @@ function FunctionalAITroubleshooter() {
     setActionResult(null);
 
     try {
-      const res = await fetch('/api/v1/ai/diagnose', {
+      const res = await apiFetch('/api/v1/ai/diagnose', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -333,13 +334,13 @@ function FunctionalAITroubleshooter() {
     try {
       if (action === 'validate_pos' || action === 'validate_cctv') {
         const endpoint = action === 'validate_pos' ? '/validate-pos' : '/validate-cctv';
-        const res = await fetch(`/api/v1/branches/1${endpoint}`, { method: 'POST' });
+        const res = await apiFetch(`/api/v1/branches/1${endpoint}`, { method: 'POST' });
         const result = await res.json();
         setActionResult({ type: action, result });
         toast.success(`${action === 'validate_pos' ? 'POS' : 'CCTV'} validation complete`);
       } 
       else if (action === 'apply_template') {
-        const res = await fetch(`/api/v1/branches/1/apply-standard-template`, { method: 'POST' });
+        const res = await apiFetch(`/api/v1/branches/1/apply-standard-template`, { method: 'POST' });
         const result = await res.json();
         setActionResult({ type: 'apply_template', result });
         toast.success('Standard Retail Template re-applied successfully');
@@ -734,26 +735,47 @@ function FunctionalSDWANBuilder() {
 }
 
 function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
-  const [user, setUser] = useState<User | null>(null)
+  const storedUser = getStoredUser()
+  const [isLoggedIn, setIsLoggedIn] = useState(!!storedUser)
+  const [user, setUser] = useState<User | null>(storedUser as User | null)
   const [currentPage, setCurrentPage] = useState<'dashboard' | 'branches' | 'sdwan' | 'ai' | 'settings'>('dashboard')
   const [selectedBranch, setSelectedBranch] = useState<string>('BR-001')
+  const [loggingIn, setLoggingIn] = useState<Role | null>(null)
 
-  // Demo login
-  const handleLogin = (role: Role) => {
-    const demoUsers: Record<Role, User> = {
-      admin: { id: 1, username: 'admin', role: 'admin', full_name: 'Sarah Chen - Franchise HQ Admin' },
-      engineer: { id: 2, username: 'engineer1', role: 'engineer', full_name: 'Marcus Rodriguez - Senior Deployment Engineer' },
-      store_manager: { id: 3, username: 'store001', role: 'store_manager', full_name: 'Lisa Park - Store Manager (BR-001)', branch_id: 1 }
+  // If any API call returns 401, the session was cleared — drop to login.
+  useEffect(() => {
+    const onLogout = () => {
+      setIsLoggedIn(false)
+      setUser(null)
+      setCurrentPage('dashboard')
     }
-    
-    const loggedUser = demoUsers[role]
-    setUser(loggedUser)
-    setIsLoggedIn(true)
-    setCurrentPage('dashboard')
+    window.addEventListener('auth:logout', onLogout)
+    return () => window.removeEventListener('auth:logout', onLogout)
+  }, [])
+
+  // Real login: each demo button maps to a seeded account and gets a JWT.
+  const handleLogin = async (role: Role) => {
+    const credentials: Record<Role, { username: string; password: string }> = {
+      admin: { username: 'admin', password: 'admin123' },
+      engineer: { username: 'engineer1', password: 'engineer123' },
+      store_manager: { username: 'store001', password: 'store123' },
+    }
+
+    setLoggingIn(role)
+    try {
+      const loggedUser = await apiLogin(credentials[role].username, credentials[role].password)
+      setUser(loggedUser as User)
+      setIsLoggedIn(true)
+      setCurrentPage('dashboard')
+    } catch (e: any) {
+      toast.error(e?.message || 'Login failed — is the backend running?')
+    } finally {
+      setLoggingIn(null)
+    }
   }
 
   const handleLogout = () => {
+    apiLogout()
     setIsLoggedIn(false)
     setUser(null)
     setCurrentPage('dashboard')
@@ -776,23 +798,26 @@ function App() {
             <h2 className="text-xl font-medium mb-6 text-center">Sign in to continue</h2>
             
             <div className="space-y-3">
-              <button 
+              <button
                 onClick={() => handleLogin('admin')}
-                className="w-full btn-primary flex items-center justify-center gap-3 py-3 text-base"
+                disabled={loggingIn !== null}
+                className="w-full btn-primary flex items-center justify-center gap-3 py-3 text-base disabled:opacity-60"
               >
-                <User className="w-4 h-4" /> Login as <strong>Admin (Franchise HQ)</strong>
+                <User className="w-4 h-4" /> {loggingIn === 'admin' ? 'Signing in…' : <>Login as <strong>Admin (Franchise HQ)</strong></>}
               </button>
-              <button 
+              <button
                 onClick={() => handleLogin('engineer')}
-                className="w-full btn-secondary flex items-center justify-center gap-3 py-3 text-base"
+                disabled={loggingIn !== null}
+                className="w-full btn-secondary flex items-center justify-center gap-3 py-3 text-base disabled:opacity-60"
               >
-                <ShieldCheck className="w-4 h-4" /> Login as <strong>Engineer (Deployment)</strong>
+                <ShieldCheck className="w-4 h-4" /> {loggingIn === 'engineer' ? 'Signing in…' : <>Login as <strong>Engineer (Deployment)</strong></>}
               </button>
-              <button 
+              <button
                 onClick={() => handleLogin('store_manager')}
-                className="w-full btn-secondary flex items-center justify-center gap-3 py-3 text-base"
+                disabled={loggingIn !== null}
+                className="w-full btn-secondary flex items-center justify-center gap-3 py-3 text-base disabled:opacity-60"
               >
-                <Building2 className="w-4 h-4" /> Login as <strong>Store Manager (Monitoring)</strong>
+                <Building2 className="w-4 h-4" /> {loggingIn === 'store_manager' ? 'Signing in…' : <>Login as <strong>Store Manager (Monitoring)</strong></>}
               </button>
             </div>
 
