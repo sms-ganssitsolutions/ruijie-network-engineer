@@ -6,6 +6,7 @@ import { validateCctv } from '../services/validators/cctv.validator.js';
 import { cloudAsService } from '../services/cloud-as.service.js';
 import { generateHandoverMarkdown } from '../services/handover.service.js';
 import { requireRole } from '../middleware/auth.middleware.js';
+import { redactSsids } from '../services/redaction.js';
 
 const router = Router();
 
@@ -45,7 +46,8 @@ router.get('/:id', (req, res) => {
     const devices = db.prepare('SELECT * FROM devices WHERE branch_id = ? ORDER BY device_type').all(branchId);
     const sdwan = db.prepare('SELECT * FROM sdwan_spokes WHERE branch_id = ?').get(branchId);
 
-    res.json({ branch, vlans, ssids, devices, sdwan });
+    // Wi-Fi pre-shared keys are only visible to admins and engineers.
+    res.json({ branch, vlans, ssids: redactSsids(ssids as any[], req.user?.role), devices, sdwan });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -102,7 +104,8 @@ router.get('/:id/ssids', (req, res) => {
   try {
     const db = getDb();
     const ssids = db.prepare('SELECT * FROM ssids WHERE branch_id = ? ORDER BY ssid_name').all(parseInt(req.params.id));
-    res.json(ssids);
+    // Wi-Fi pre-shared keys are only visible to admins and engineers.
+    res.json(redactSsids(ssids as any[], req.user?.role));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
