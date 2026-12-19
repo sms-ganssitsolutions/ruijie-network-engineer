@@ -13,8 +13,11 @@
     "seed": "cd backend && tsx src/scripts/seed.ts",
     "demo": "npm run seed && npm run dev",
     "lint": "npm run lint:backend && npm run lint:frontend",
-    "lint:backend": "cd backend && eslint . --ext .ts",
-    "lint:frontend": "cd frontend && eslint . --ext .ts,.tsx"
+    "lint:backend": "cd backend && npm run lint",
+    "lint:frontend": "cd frontend && npm run lint",
+    "test": "npm run test:backend && npm run test:frontend",
+    "test:backend": "cd backend && npm run test",
+    "test:frontend": "cd frontend && npm run test"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

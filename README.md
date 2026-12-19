@@ -76,6 +76,24 @@ npm run dev
 | **Engineer**    | `engineer1`  | `engineer123`| Deployment + all tools          |
 | **Store Manager** | `store001` | `store123` | Monitoring only (BR-001)        |
 
+### API Authentication
+
+All `/api/v1` endpoints require a JWT except `GET /api/v1/health`, `GET /api/v1`, and `POST /api/v1/auth/login`.
+
+```bash
+# Obtain a token
+curl -X POST http://localhost:4000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin123"}'
+
+# Call a protected endpoint
+curl http://localhost:4000/api/v1/branches \
+  -H "Authorization: Bearer <token>"
+```
+
+- Config-changing actions (create branch, apply template, Cloud-AS onboard) require the `admin` or `engineer` role; store managers get read/monitor access and the AI troubleshooter.
+- Set a strong `JWT_SECRET` in `.env`; the server refuses to start in production with the default/placeholder value. Token lifetime is configurable via `JWT_EXPIRES_IN` (default `8h`).
+
 ## Architecture & Ruijie Compliance
 
 All business logic is deliberately aligned with:

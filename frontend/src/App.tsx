@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { TopologyVisualizer } from './components/TopologyVisualizer'
 import toast from 'react-hot-toast'
-import { 
-  LayoutDashboard, Building2, Network, ShieldCheck, 
-  Zap, MapPin, Settings, LogOut, User, AlertTriangle 
+import { apiFetch, login as apiLogin, logout as apiLogout, getStoredUser } from './lib/api'
+import {
+  LayoutDashboard, Building2, Network, ShieldCheck,
+  Settings, LogOut, User, AlertTriangle
 } from 'lucide-react'
 import { Toaster } from 'react-hot-toast'
 
@@ -14,9 +15,8 @@ type User = { id: number; username: string; role: Role; full_name: string; branc
 // =====================================================
 // DYNAMIC BRANCHES PAGE COMPONENT (Fully functional)
 // =====================================================
-function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranch }: any) {
+function DynamicBranchesPage() {
   const [branches, setBranches] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState<number | null>(null);
   const [result, setResult] = useState<any>(null);
   const [showDetail, setShowDetail] = useState<any>(null);
@@ -24,7 +24,7 @@ function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranc
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('/api/v1/branches');
+      const res = await apiFetch('/api/v1/branches');
       const data = await res.json();
       setBranches(data);
     } catch (e) {
@@ -41,7 +41,7 @@ function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranc
     setResult(null);
     
     try {
-      const res = await fetch(`/api/v1/branches/${branchId}/apply-standard-template`, {
+      const res = await apiFetch(`/api/v1/branches/${branchId}/apply-standard-template`, {
         method: 'POST'
       });
       const data = await res.json();
@@ -68,7 +68,7 @@ function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranc
 
   const fetchBranchDetail = async (branchId: number) => {
     try {
-      const res = await fetch(`/api/v1/branches/${branchId}`);
+      const res = await apiFetch(`/api/v1/branches/${branchId}`);
       const data = await res.json();
       setShowDetail(data);
     } catch (e) {
@@ -81,7 +81,7 @@ function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranc
     const city = prompt('City') || 'Los Angeles';
     
     try {
-      await fetch('/api/v1/branches', {
+      await apiFetch('/api/v1/branches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, city, address: 'Auto-generated' })
@@ -308,7 +308,7 @@ function FunctionalAITroubleshooter() {
     setActionResult(null);
 
     try {
-      const res = await fetch('/api/v1/ai/diagnose', {
+      const res = await apiFetch('/api/v1/ai/diagnose', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -327,19 +327,19 @@ function FunctionalAITroubleshooter() {
     }
   };
 
-  const handleOneClickAction = async (action: string, payload: any) => {
+  const handleOneClickAction = async (action: string, _payload: any) => {
     setActionResult(null);
 
     try {
       if (action === 'validate_pos' || action === 'validate_cctv') {
         const endpoint = action === 'validate_pos' ? '/validate-pos' : '/validate-cctv';
-        const res = await fetch(`/api/v1/branches/1${endpoint}`, { method: 'POST' });
+        const res = await apiFetch(`/api/v1/branches/1${endpoint}`, { method: 'POST' });
         const result = await res.json();
         setActionResult({ type: action, result });
         toast.success(`${action === 'validate_pos' ? 'POS' : 'CCTV'} validation complete`);
       } 
       else if (action === 'apply_template') {
-        const res = await fetch(`/api/v1/branches/1/apply-standard-template`, { method: 'POST' });
+        const res = await apiFetch(`/api/v1/branches/1/apply-standard-template`, { method: 'POST' });
         const result = await res.json();
         setActionResult({ type: 'apply_template', result });
         toast.success('Standard Retail Template re-applied successfully');
@@ -500,7 +500,7 @@ function FunctionalAITroubleshooter() {
 // =====================================================
 // VISUAL SD-WAN BUILDER COMPONENT
 // =====================================================
-function FunctionalSDWANBuilder() {
+export function FunctionalSDWANBuilder() {
   const [spokes, setSpokes] = useState<any[]>([
     { id: 1, branch_code: 'BR-001', name: 'Downtown Flagship', status: 'healthy', latency: 12, jitter: 2, loss: 0.1 },
     { id: 2, branch_code: 'BR-002', name: 'Westfield Century City', status: 'healthy', latency: 15, jitter: 3, loss: 0.2 },
@@ -511,8 +511,6 @@ function FunctionalSDWANBuilder() {
   
   const [selectedSpoke, setSelectedSpoke] = useState<any>(null);
   const [policyApplied, setPolicyApplied] = useState<string | null>(null);
-
-  const hub = { branch_code: 'BR-000', name: 'Franchise HQ (Hub)' };
 
   const getStatusColor = (status: string) => {
     if (status === 'healthy') return '#22c55e';
@@ -734,26 +732,47 @@ function FunctionalSDWANBuilder() {
 }
 
 function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
-  const [user, setUser] = useState<User | null>(null)
+  const storedUser = getStoredUser()
+  const [isLoggedIn, setIsLoggedIn] = useState(!!storedUser)
+  const [user, setUser] = useState<User | null>(storedUser as User | null)
   const [currentPage, setCurrentPage] = useState<'dashboard' | 'branches' | 'sdwan' | 'ai' | 'settings'>('dashboard')
-  const [selectedBranch, setSelectedBranch] = useState<string>('BR-001')
+  const [selectedBranch] = useState<string>('BR-001')
+  const [loggingIn, setLoggingIn] = useState<Role | null>(null)
 
-  // Demo login
-  const handleLogin = (role: Role) => {
-    const demoUsers: Record<Role, User> = {
-      admin: { id: 1, username: 'admin', role: 'admin', full_name: 'Sarah Chen - Franchise HQ Admin' },
-      engineer: { id: 2, username: 'engineer1', role: 'engineer', full_name: 'Marcus Rodriguez - Senior Deployment Engineer' },
-      store_manager: { id: 3, username: 'store001', role: 'store_manager', full_name: 'Lisa Park - Store Manager (BR-001)', branch_id: 1 }
+  // If any API call returns 401, the session was cleared — drop to login.
+  useEffect(() => {
+    const onLogout = () => {
+      setIsLoggedIn(false)
+      setUser(null)
+      setCurrentPage('dashboard')
     }
-    
-    const loggedUser = demoUsers[role]
-    setUser(loggedUser)
-    setIsLoggedIn(true)
-    setCurrentPage('dashboard')
+    window.addEventListener('auth:logout', onLogout)
+    return () => window.removeEventListener('auth:logout', onLogout)
+  }, [])
+
+  // Real login: each demo button maps to a seeded account and gets a JWT.
+  const handleLogin = async (role: Role) => {
+    const credentials: Record<Role, { username: string; password: string }> = {
+      admin: { username: 'admin', password: 'admin123' },
+      engineer: { username: 'engineer1', password: 'engineer123' },
+      store_manager: { username: 'store001', password: 'store123' },
+    }
+
+    setLoggingIn(role)
+    try {
+      const loggedUser = await apiLogin(credentials[role].username, credentials[role].password)
+      setUser(loggedUser as User)
+      setIsLoggedIn(true)
+      setCurrentPage('dashboard')
+    } catch (e: any) {
+      toast.error(e?.message || 'Login failed — is the backend running?')
+    } finally {
+      setLoggingIn(null)
+    }
   }
 
   const handleLogout = () => {
+    apiLogout()
     setIsLoggedIn(false)
     setUser(null)
     setCurrentPage('dashboard')
@@ -762,6 +781,7 @@ function App() {
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6">
+        <Toaster position="top-right" />
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-ruijie-500/10 rounded-2xl mb-4">
@@ -776,23 +796,26 @@ function App() {
             <h2 className="text-xl font-medium mb-6 text-center">Sign in to continue</h2>
             
             <div className="space-y-3">
-              <button 
+              <button
                 onClick={() => handleLogin('admin')}
-                className="w-full btn-primary flex items-center justify-center gap-3 py-3 text-base"
+                disabled={loggingIn !== null}
+                className="w-full btn-primary flex items-center justify-center gap-3 py-3 text-base disabled:opacity-60"
               >
-                <User className="w-4 h-4" /> Login as <strong>Admin (Franchise HQ)</strong>
+                <User className="w-4 h-4" /> {loggingIn === 'admin' ? 'Signing in…' : <>Login as <strong>Admin (Franchise HQ)</strong></>}
               </button>
-              <button 
+              <button
                 onClick={() => handleLogin('engineer')}
-                className="w-full btn-secondary flex items-center justify-center gap-3 py-3 text-base"
+                disabled={loggingIn !== null}
+                className="w-full btn-secondary flex items-center justify-center gap-3 py-3 text-base disabled:opacity-60"
               >
-                <ShieldCheck className="w-4 h-4" /> Login as <strong>Engineer (Deployment)</strong>
+                <ShieldCheck className="w-4 h-4" /> {loggingIn === 'engineer' ? 'Signing in…' : <>Login as <strong>Engineer (Deployment)</strong></>}
               </button>
-              <button 
+              <button
                 onClick={() => handleLogin('store_manager')}
-                className="w-full btn-secondary flex items-center justify-center gap-3 py-3 text-base"
+                disabled={loggingIn !== null}
+                className="w-full btn-secondary flex items-center justify-center gap-3 py-3 text-base disabled:opacity-60"
               >
-                <Building2 className="w-4 h-4" /> Login as <strong>Store Manager (Monitoring)</strong>
+                <Building2 className="w-4 h-4" /> {loggingIn === 'store_manager' ? 'Signing in…' : <>Login as <strong>Store Manager (Monitoring)</strong></>}
               </button>
             </div>
 
@@ -818,6 +841,7 @@ function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 flex">
+      <Toaster position="top-right" />
       {/* Sidebar */}
       <div className="w-64 bg-slate-900 border-r border-slate-800 flex flex-col">
         <div className="p-6 border-b border-slate-800">
@@ -960,27 +984,11 @@ function App() {
           )}
 
           {currentPage === 'branches' && (
-            <DynamicBranchesPage 
-              onApplyTemplate={async (branchId: number) => {
-                // This will be handled inside the component
-              }} 
-              selectedBranch={selectedBranch}
-              setSelectedBranch={setSelectedBranch}
-            />
+            <DynamicBranchesPage />
           )}
 
           {currentPage === 'sdwan' && (
-            <div className="max-w-5xl mx-auto">
-              <h2 className="text-2xl font-semibold mb-2">SD-WAN Hub-and-Spoke Builder</h2>
-              <p className="text-slate-400 mb-6">Same-Subnet SD-WAN • POS/CCTV Priority Routing • Guest Local Breakout</p>
-              
-              <div className="card p-8 text-center">
-                <Network className="w-12 h-12 mx-auto text-slate-600 mb-4" />
-                <div className="text-xl font-medium">Interactive SD-WAN Topology</div>
-                <p className="text-slate-400 mt-2 max-w-md mx-auto">Full visual builder with tunnel health, automatic routing policy application, and Cloud-AS sync will be available in the next implementation phase.</p>
-                <button className="mt-6 btn-primary">Simulate Add New Spoke (BR-009)</button>
-              </div>
-            </div>
+            <FunctionalSDWANBuilder />
           )}
 
           {currentPage === 'ai' && (

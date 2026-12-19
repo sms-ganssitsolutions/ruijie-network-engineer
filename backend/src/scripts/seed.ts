@@ -111,7 +111,9 @@ async function seed() {
     const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get() as { count: number };
     if (userCount.count === 0) {
       const { default: bcrypt } = await import('bcryptjs');
-      const hash = bcrypt.hashSync('admin123', 10);
+      const adminHash = bcrypt.hashSync('admin123', 10);
+      const engineerHash = bcrypt.hashSync('engineer123', 10);
+      const storeHash = bcrypt.hashSync('store123', 10);
 
       db.prepare(`
         INSERT INTO users (username, password_hash, role, full_name, email)
@@ -119,7 +121,7 @@ async function seed() {
           ('admin', ?, 'admin', 'Sarah Chen', 'sarah.chen@franchise.com'),
           ('engineer1', ?, 'engineer', 'Marcus Rodriguez', 'marcus@ruijie-demo.com'),
           ('store001', ?, 'store_manager', 'Lisa Park - BR-001', 'lisa.park@store001.com')
-      `).run(hash, hash, hash);
+      `).run(adminHash, engineerHash, storeHash);
 
       console.log('✅ Created demo users (admin/admin123, engineer1/engineer123, store001/store123)');
     }

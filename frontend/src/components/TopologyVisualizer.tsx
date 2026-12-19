@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface TopologyVisualizerProps {
   branchCode?: string;
   vlans?: any[];
@@ -10,7 +8,7 @@ interface TopologyVisualizerProps {
  * Shows logical flow: Gateway → Core Switch → Access Switches → APs
  * Color coded by primary VLAN function (POS, Staff, Guest, CCTV, etc.)
  */
-export function TopologyVisualizer({ branchCode = 'BR-XXX', vlans = [] }: TopologyVisualizerProps) {
+export function TopologyVisualizer({ branchCode = 'BR-XXX' }: TopologyVisualizerProps) {
   // Simple VLAN color mapping based on purpose
   const getVlanColor = (vlanId: number) => {
     if (vlanId === 10) return '#ef4444'; // POS - Red (critical)

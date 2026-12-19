@@ -135,3 +135,10 @@ dist
 .yarn/install-state.gz
 .pnp.*
 nul
+
+# SQLite database files (runtime artifacts — should not be committed)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3

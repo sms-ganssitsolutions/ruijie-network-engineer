@@ -5,8 +5,13 @@ import { validatePos } from '../services/validators/pos.validator.js';
 import { validateCctv } from '../services/validators/cctv.validator.js';
 import { cloudAsService } from '../services/cloud-as.service.js';
 import { generateHandoverMarkdown } from '../services/handover.service.js';
+import { requireRole } from '../middleware/auth.middleware.js';
 
 const router = Router();
+
+// Config-changing actions are limited to admins and engineers;
+// store managers have read/monitor access only (router-level requireAuth).
+const requireEngineer = requireRole('admin', 'engineer');
 
 // GET all branches
 router.get('/', (req, res) => {
@@ -47,17 +52,17 @@ router.get('/:id', (req, res) => {
 });
 
 // POST create new branch
-router.post('/', (req, res) => {
+router.post('/', requireEngineer, (req, res) => {
   try {
     const db = getDb();
     const { name, address, city, state, zip, notes } = req.body;
-    
+
     const branchCode = `BR-${String(Date.now()).slice(-3).padStart(3, '0')}`;
-    
+
     const result = db.prepare(`
       INSERT INTO branches (branch_code, name, address, city, state, zip, notes, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-    `).run(branchCode, name, address, city, state, zip, notes || '');
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(branchCode, name, address, city, state, zip, notes || '', req.user!.id);
 
     const newBranch = db.prepare('SELECT * FROM branches WHERE id = ?').get(result.lastInsertRowid);
     res.status(201).json(newBranch);
@@ -67,10 +72,10 @@ router.post('/', (req, res) => {
 });
 
 // POST Apply Standard Retail Template (THE KEY FEATURE)
-router.post('/:id/apply-standard-template', async (req, res) => {
+router.post('/:id/apply-standard-template', requireEngineer, async (req, res) => {
   try {
     const branchId = parseInt(req.params.id);
-    const result = await applyStandardRetailTemplate(branchId, 1); // TODO: use real user id from JWT
+    const result = await applyStandardRetailTemplate(branchId, req.user!.id);
     
     res.json({
       success: true,
@@ -124,7 +129,7 @@ router.post('/:id/validate-cctv', (req, res) => {
 });
 
 // Cloud-AS onboard (example)
-router.post('/:id/cloud-as/onboard', async (req, res) => {
+router.post('/:id/cloud-as/onboard', requireEngineer, async (req, res) => {
   try {
     const result = await cloudAsService.onboardDevice(parseInt(req.params.id), req.body);
     res.json(result);

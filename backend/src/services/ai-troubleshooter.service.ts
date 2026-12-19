@@ -1,5 +1,3 @@
-import { getDb } from '../config/database.js';
-
 export interface DiagnosticResult {
   category: string;
   likely_root_cause: string;
@@ -15,7 +13,6 @@ export interface DiagnosticResult {
  * Deterministic rules derived directly from Ruijie Retail Security Playbook + SD-WAN troubleshooting flows.
  */
 export function diagnose(category: string, symptoms: string, branchId?: number): DiagnosticResult {
-  const db = getDb();
   const lowerSymptoms = symptoms.toLowerCase();
 
   if (category === 'POS' || lowerSymptoms.includes('pos') || lowerSymptoms.includes('payment')) {
