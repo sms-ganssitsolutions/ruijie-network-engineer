@@ -93,7 +93,7 @@ export function createApp(): express.Express {
 
   // Error handler
   app.use(
-    (err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    (err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
       console.error(err);
       res.status(500).json({ error: 'Internal server error', message: err.message });
     }

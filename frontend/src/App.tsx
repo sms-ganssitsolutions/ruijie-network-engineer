@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react'
 import { TopologyVisualizer } from './components/TopologyVisualizer'
 import toast from 'react-hot-toast'
 import { apiFetch, login as apiLogin, logout as apiLogout, getStoredUser } from './lib/api'
-import { 
-  LayoutDashboard, Building2, Network, ShieldCheck, 
-  Zap, MapPin, Settings, LogOut, User, AlertTriangle 
+import {
+  LayoutDashboard, Building2, Network, ShieldCheck,
+  Settings, LogOut, User, AlertTriangle
 } from 'lucide-react'
 import { Toaster } from 'react-hot-toast'
 
@@ -15,9 +15,8 @@ type User = { id: number; username: string; role: Role; full_name: string; branc
 // =====================================================
 // DYNAMIC BRANCHES PAGE COMPONENT (Fully functional)
 // =====================================================
-function DynamicBranchesPage({ onApplyTemplate, selectedBranch, setSelectedBranch }: any) {
+function DynamicBranchesPage() {
   const [branches, setBranches] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState<number | null>(null);
   const [result, setResult] = useState<any>(null);
   const [showDetail, setShowDetail] = useState<any>(null);
@@ -328,7 +327,7 @@ function FunctionalAITroubleshooter() {
     }
   };
 
-  const handleOneClickAction = async (action: string, payload: any) => {
+  const handleOneClickAction = async (action: string, _payload: any) => {
     setActionResult(null);
 
     try {
@@ -501,7 +500,7 @@ function FunctionalAITroubleshooter() {
 // =====================================================
 // VISUAL SD-WAN BUILDER COMPONENT
 // =====================================================
-function FunctionalSDWANBuilder() {
+export function FunctionalSDWANBuilder() {
   const [spokes, setSpokes] = useState<any[]>([
     { id: 1, branch_code: 'BR-001', name: 'Downtown Flagship', status: 'healthy', latency: 12, jitter: 2, loss: 0.1 },
     { id: 2, branch_code: 'BR-002', name: 'Westfield Century City', status: 'healthy', latency: 15, jitter: 3, loss: 0.2 },
@@ -512,8 +511,6 @@ function FunctionalSDWANBuilder() {
   
   const [selectedSpoke, setSelectedSpoke] = useState<any>(null);
   const [policyApplied, setPolicyApplied] = useState<string | null>(null);
-
-  const hub = { branch_code: 'BR-000', name: 'Franchise HQ (Hub)' };
 
   const getStatusColor = (status: string) => {
     if (status === 'healthy') return '#22c55e';
@@ -739,7 +736,7 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(!!storedUser)
   const [user, setUser] = useState<User | null>(storedUser as User | null)
   const [currentPage, setCurrentPage] = useState<'dashboard' | 'branches' | 'sdwan' | 'ai' | 'settings'>('dashboard')
-  const [selectedBranch, setSelectedBranch] = useState<string>('BR-001')
+  const [selectedBranch] = useState<string>('BR-001')
   const [loggingIn, setLoggingIn] = useState<Role | null>(null)
 
   // If any API call returns 401, the session was cleared — drop to login.
@@ -784,6 +781,7 @@ function App() {
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6">
+        <Toaster position="top-right" />
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-ruijie-500/10 rounded-2xl mb-4">
@@ -843,6 +841,7 @@ function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 flex">
+      <Toaster position="top-right" />
       {/* Sidebar */}
       <div className="w-64 bg-slate-900 border-r border-slate-800 flex flex-col">
         <div className="p-6 border-b border-slate-800">
@@ -985,27 +984,11 @@ function App() {
           )}
 
           {currentPage === 'branches' && (
-            <DynamicBranchesPage 
-              onApplyTemplate={async (branchId: number) => {
-                // This will be handled inside the component
-              }} 
-              selectedBranch={selectedBranch}
-              setSelectedBranch={setSelectedBranch}
-            />
+            <DynamicBranchesPage />
           )}
 
           {currentPage === 'sdwan' && (
-            <div className="max-w-5xl mx-auto">
-              <h2 className="text-2xl font-semibold mb-2">SD-WAN Hub-and-Spoke Builder</h2>
-              <p className="text-slate-400 mb-6">Same-Subnet SD-WAN • POS/CCTV Priority Routing • Guest Local Breakout</p>
-              
-              <div className="card p-8 text-center">
-                <Network className="w-12 h-12 mx-auto text-slate-600 mb-4" />
-                <div className="text-xl font-medium">Interactive SD-WAN Topology</div>
-                <p className="text-slate-400 mt-2 max-w-md mx-auto">Full visual builder with tunnel health, automatic routing policy application, and Cloud-AS sync will be available in the next implementation phase.</p>
-                <button className="mt-6 btn-primary">Simulate Add New Spoke (BR-009)</button>
-              </div>
-            </div>
+            <FunctionalSDWANBuilder />
           )}
 
           {currentPage === 'ai' && (

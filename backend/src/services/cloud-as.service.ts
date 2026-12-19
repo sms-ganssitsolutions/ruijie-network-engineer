@@ -67,7 +67,7 @@ export class CloudAsService {
     };
   }
 
-  async sendCommand(cloudAsId: string, command: string, params?: any): Promise<CloudAsResponse> {
+  async sendCommand(cloudAsId: string, command: string, _params?: any): Promise<CloudAsResponse> {
     if (CLOUD_AS_MODE === 'MOCK') {
       return {
         success: true,
