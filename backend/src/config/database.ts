@@ -6,9 +6,27 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let db: Database.Database;
+let dbPath: string;
+
+/**
+ * Resolve the SQLite file location.
+ *
+ * - When DB_PATH is set, honor it. Absolute paths are used as-is; relative
+ *   paths are resolved against the current working directory (so the Docker
+ *   image's DB_PATH=/app/data/ruijie-network.db lands on the mounted volume).
+ * - When DB_PATH is unset/blank, fall back to the historical default of
+ *   <backend>/ruijie-network.db (relative to this module).
+ */
+export function resolveDbPath(): string {
+  const envPath = process.env.DB_PATH?.trim();
+  if (envPath) {
+    return path.isAbsolute(envPath) ? envPath : path.resolve(process.cwd(), envPath);
+  }
+  return path.join(__dirname, '../../ruijie-network.db');
+}
 
 export function initializeDatabase() {
-  const dbPath = path.join(__dirname, '../../ruijie-network.db');
+  dbPath = resolveDbPath();
   db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
@@ -205,7 +223,7 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_metrics_branch_time ON metrics_snapshots(branch_id, snapshot_time);
   `);
 
-  console.log('✅ SQLite database initialized (ruijie-network.db)');
+  console.log(`✅ SQLite database initialized (${dbPath})`);
   return db;
 }
 
@@ -214,4 +232,13 @@ export function getDb() {
     throw new Error('Database not initialized. Call initializeDatabase() first.');
   }
   return db;
+}
+
+/**
+ * Absolute path of the SQLite file currently in use. Falls back to the
+ * resolved path when the DB has not been initialized yet, so callers (e.g.
+ * the health endpoint) always report the location that would actually open.
+ */
+export function getDbPath(): string {
+  return dbPath ?? resolveDbPath();
 }
