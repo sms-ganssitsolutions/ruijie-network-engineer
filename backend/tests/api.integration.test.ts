@@ -112,3 +112,94 @@ describe('route protection', () => {
     expect(res.status).toBe(403);
   });
 });
+
+
+describe('PSK redaction', () => {
+  let branchId: number;
+
+  beforeAll(async () => {
+    const admin = await tokenFor(ADMIN);
+    const created = await request(app)
+      .post('/api/v1/branches')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ name: 'PSK Test Branch', address: '1 Test St', city: 'Testville', state: 'TS', zip: '00000' });
+    expect(created.status).toBe(201);
+    branchId = created.body.id;
+
+    const applied = await request(app)
+      .post(`/api/v1/branches/${branchId}/apply-standard-template`)
+      .set('Authorization', `Bearer ${admin}`);
+    expect(applied.status).toBe(200);
+  });
+
+  it('returns PSKs to an admin', async () => {
+    const token = await tokenFor(ADMIN);
+    const res = await request(app).get(`/api/v1/branches/${branchId}/ssids`).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.some((s: { psk_value: string | null }) => s.psk_value)).toBe(true);
+  });
+
+  it('redacts PSKs from /:id/ssids for a store_manager', async () => {
+    const token = await tokenFor(STORE);
+    const res = await request(app).get(`/api/v1/branches/${branchId}/ssids`).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBeGreaterThan(0);
+    expect(res.body.every((s: { psk_value: string | null }) => s.psk_value === null)).toBe(true);
+  });
+
+  it('redacts PSKs from /:id for a store_manager but not an admin', async () => {
+    const store = await request(app)
+      .get(`/api/v1/branches/${branchId}`)
+      .set('Authorization', `Bearer ${await tokenFor(STORE)}`);
+    expect(store.status).toBe(200);
+    expect(store.body.ssids.every((s: { psk_value: string | null }) => s.psk_value === null)).toBe(true);
+
+    const admin = await request(app)
+      .get(`/api/v1/branches/${branchId}`)
+      .set('Authorization', `Bearer ${await tokenFor(ADMIN)}`);
+    expect(admin.body.ssids.some((s: { psk_value: string | null }) => s.psk_value)).toBe(true);
+  });
+});
+
+describe('information disclosure', () => {
+  it('health check does not expose the database path', async () => {
+    const res = await request(app).get('/api/v1/health');
+    expect(res.body.database.path).toBeUndefined();
+  });
+});
+
+describe('rate limiting', () => {
+  it('blocks a client after too many failed logins, and reports 429', async () => {
+    const { createApp } = await import('../src/app.js');
+    const limited = createApp({ rateLimit: { loginMax: 3, apiMax: 1000 } });
+
+    for (let i = 0; i < 3; i++) {
+      const res = await request(limited).post('/api/v1/auth/login').send({ username: ADMIN.username, password: 'wrong' });
+      expect(res.status).toBe(401);
+    }
+    const blocked = await request(limited).post('/api/v1/auth/login').send({ username: ADMIN.username, password: 'wrong' });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error).toMatch(/too many/i);
+  });
+
+  it('does not count successful logins against the login limit', async () => {
+    const { createApp } = await import('../src/app.js');
+    const limited = createApp({ rateLimit: { loginMax: 2, apiMax: 1000 } });
+
+    for (let i = 0; i < 5; i++) {
+      const res = await request(limited).post('/api/v1/auth/login').send(ADMIN);
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it('caps general API traffic but never throttles the health check', async () => {
+    const { createApp } = await import('../src/app.js');
+    const limited = createApp({ rateLimit: { apiMax: 3, loginMax: 100 } });
+
+    for (let i = 0; i < 3; i++) {
+      expect((await request(limited).get('/api/v1')).status).toBe(200);
+    }
+    expect((await request(limited).get('/api/v1')).status).toBe(429);
+    expect((await request(limited).get('/api/v1/health')).status).toBe(200);
+  });
+});

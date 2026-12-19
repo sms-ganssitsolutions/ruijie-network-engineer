@@ -5,6 +5,7 @@ import { getDb } from './config/database.js';
 import authRouter from './routes/auth.routes.js';
 import branchesRouter from './routes/branches.routes.js';
 import { requireAuth } from './middleware/auth.middleware.js';
+import { createApiLimiter, createLoginLimiter, type RateLimitOptions } from './middleware/rate-limit.middleware.js';
 import { diagnose } from './services/ai-troubleshooter.service.js';
 
 /**
@@ -12,8 +13,17 @@ import { diagnose } from './services/ai-troubleshooter.service.js';
  * (see initializeDatabase); this function wires middleware and routes only,
  * so it can be imported by tests without starting a listener.
  */
-export function createApp(): express.Express {
+export function createApp(options: { rateLimit?: RateLimitOptions } = {}): express.Express {
   const app = express();
+
+  // Behind a reverse proxy (e.g. nginx) every client shares the proxy's IP unless
+  // Express is told how many proxy hops to trust. Opt in with TRUST_PROXY=<hops>;
+  // leave it unset when the API port is reachable directly, or X-Forwarded-For
+  // could be spoofed to dodge the rate limiter.
+  const trustProxy = process.env.TRUST_PROXY;
+  if (trustProxy) {
+    app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+  }
 
   // Security & middleware
   app.use(helmet());
@@ -24,6 +34,11 @@ export function createApp(): express.Express {
     })
   );
   app.use(express.json({ limit: '10mb' }));
+
+  // Rate limiting: a general cap on all API traffic, plus a stricter cap on
+  // failed logins. Both are per client IP (see TRUST_PROXY above).
+  app.use('/api', createApiLimiter(options.rateLimit));
+  app.use('/api/v1/auth/login', createLoginLimiter(options.rateLimit));
 
   // Enhanced Health Check
   app.get('/api/v1/health', (req, res) => {
@@ -45,7 +60,6 @@ export function createApp(): express.Express {
       database: {
         status: dbStatus,
         type: 'SQLite (better-sqlite3)',
-        path: process.env.DB_PATH || 'ruijie-network.db',
       },
       features: {
         cloud_as_mode: process.env.CLOUD_AS_MODE || 'MOCK',
@@ -95,7 +109,8 @@ export function createApp(): express.Express {
   app.use(
     (err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
       console.error(err);
-      res.status(500).json({ error: 'Internal server error', message: err.message });
+      // Do not leak internal error details (SQL, file paths) to clients; they are logged above.
+      res.status(500).json({ error: 'Internal server error' });
     }
   );
 
